@@ -1,0 +1,6 @@
+import Link from 'next/link';
+import {services} from '../../lib/content';
+import {Whats} from '../../components/shell';
+import ServiceIcon from '../../components/service-icon';
+export const metadata={title:'Pequenos reparos e marido de aluguel em Londrina, PR',description:'Conheça os serviços de manutenção residencial do Meu Técnico em Londrina e monte sua lista de reparos.',alternates:{canonical:'/londrina/'}};
+export default function Page(){return <><section className="section pale"><div className="container"><h1>Manutenção residencial <span>em Londrina.</span></h1><p className="hero-lead">Um contato para pequenos reparos, instalações e manutenção. Consulte a disponibilidade no seu bairro e envie sua lista de serviços pelo WhatsApp.</p><div className="hero-buttons"><Whats source="londrina">Solicitar orçamento</Whats></div></div></section><section className="section"><div className="container"><h2>Serviços em Londrina</h2><div className="service-grid" style={{marginTop:24}}>{services.map(s=><Link key={s.slug} className="service-card" href={'/londrina/'+s.slug+'/'}><div className="iconbox"><ServiceIcon name={s.icon}/></div><h3>{s.name}</h3><p>{s.desc}</p><span className="card-link">Conhecer serviço</span></Link>)}</div></div></section></>}

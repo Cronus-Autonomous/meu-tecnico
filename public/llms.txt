@@ -1,0 +1,7 @@
+# Meu Técnico
+> Portal de pequenos reparos e instalações em Londrina, Paraná, em fase de validação.
+- [Página inicial](https://meutecnico.com/)
+- [Marido de aluguel](https://meutecnico.com/londrina/marido-de-aluguel/)
+- [Elétrica](https://meutecnico.com/londrina/eletricista/)
+- [Hidráulica](https://meutecnico.com/londrina/encanador/)
+Orçamentos e disponibilidade sujeitos à confirmação. Assistência inteligente, histórico e registro audiovisual em implantação.

@@ -1,0 +1,115 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Meu Tecnico WhatsApp isolated service
+Parameters:
+  SecretArn:
+    Type: String
+    Description: ARN of an existing dedicated Secrets Manager secret
+Resources:
+  DeadLetter:
+    Type: AWS::SQS::Queue
+    Properties:
+      FifoQueue: true
+      SqsManagedSseEnabled: true
+      MessageRetentionPeriod: 1209600
+  Incoming:
+    Type: AWS::SQS::Queue
+    Properties:
+      FifoQueue: true
+      SqsManagedSseEnabled: true
+      VisibilityTimeout: 540
+      MessageRetentionPeriod: 86400
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt DeadLetter.Arn
+        maxReceiveCount: 4
+  Api:
+    Type: AWS::Serverless::HttpApi
+  Webhook:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: nodejs22.x
+      CodeUri: .
+      Handler: src/webhook.handler
+      Timeout: 15
+      MemorySize: 256
+      Environment:
+        Variables:
+          SECRET_ARN: !Ref SecretArn
+          QUEUE_URL: !Ref Incoming
+      Policies:
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt Incoming.QueueName
+        - Statement:
+            - Effect: Allow
+              Action: secretsmanager:GetSecretValue
+              Resource: !Ref SecretArn
+      Events:
+        Verify:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /webhook/whatsapp
+            Method: GET
+        Receive:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /webhook/whatsapp
+            Method: POST
+        Health:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /health
+            Method: GET
+  Worker:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: nodejs22.x
+      CodeUri: .
+      Handler: src/worker.handler
+      Timeout: 90
+      MemorySize: 512
+      Environment:
+        Variables:
+          SECRET_ARN: !Ref SecretArn
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: secretsmanager:GetSecretValue
+              Resource: !Ref SecretArn
+      Events:
+        Queue:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt Incoming.Arn
+            BatchSize: 1
+            ScalingConfig:
+              MaximumConcurrency: 5
+  MediaBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireTemporary
+            Status: Enabled
+            Prefix: temporary/
+            ExpirationInDays: 7
+Outputs:
+  CallbackUrl:
+    Value: !Sub 'https://${Api}.execute-api.${AWS::Region}.amazonaws.com/webhook/whatsapp'
+  HealthUrl:
+    Value: !Sub 'https://${Api}.execute-api.${AWS::Region}.amazonaws.com/health'
+  MediaBucketName:
+    Value: !Ref MediaBucket
+  DeadLetterQueue:
+    Value: !Ref DeadLetter

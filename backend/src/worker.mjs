@@ -1,0 +1,32 @@
+import {config} from './config.mjs';
+import {db} from './db.mjs';
+import {classify,send} from './ai.mjs';
+import {decisionReply,estimateFor,redact} from './core.mjs';
+export async function handle(m,c,store=db(c),infer=classify,deliver=send){
+ const customer=await store.customer(m.from);
+ let row=await store.inbound(customer.id,m);
+ if(['sent','needs_review','ignored'].includes(row.status))return;
+ if(row.status==='sending'){await store.message(m.id,customer.id,{status:'needs_review'},'sending');await store.handoff(customer.id);return;}
+ if(customer.human_handoff&&row.status==='received'){await store.message(m.id,customer.id,{status:'ignored'},'received');return;}
+ // Do not send unsolicited non-template replies outside the Meta service window.
+ if(!m.timestamp||Date.now()/1000-m.timestamp>23.5*3600){await store.message(m.id,customer.id,{status:'needs_review'});await store.handoff(customer.id);return;}
+ if(row.status==='received'){
+  const context=await store.context(customer.id);
+  const d=await infer(c,m,context);
+  const service=context.catalog.find(s=>s.slug===d.service_slug);
+  const range=estimateFor(service);
+  if(['quote','schedule','handoff'].includes(d.intent)){
+   await store.request({customer_id:customer.id,source_message_id:m.id,service_slug:service?.slug||null,description:redact(d.description)||'Solicitação de atendimento',estimate_min_cents:range?.min??null,estimate_max_cents:range?.max??null});
+  }
+  const reply=decisionReply(d,context.catalog);
+  const updated=await store.message(m.id,customer.id,{status:'prepared',reply},'received');if(!updated.length)return;row=updated[0];
+  if(d.intent==='handoff')await store.handoff(customer.id);
+ }
+ if(row.status!=='prepared')return;
+ const claimed=await store.message(m.id,customer.id,{status:'sending'},'prepared');if(!claimed.length)return;
+ try { const replyId=await deliver(c,m.from,row.reply);await store.message(m.id,customer.id,{status:'sent',reply_meta_id:replyId},'sending'); }
+ catch(e){ // Ambiguous provider result: never blindly repeat a message.
+  await store.message(m.id,customer.id,{status:'needs_review'},'sending');await store.handoff(customer.id);console.error('delivery requires review',e?.name||'Error');
+ }
+}
+export async function handler(event){const c=await config();for(const r of event.Records||[])await handle(JSON.parse(r.body),c);}

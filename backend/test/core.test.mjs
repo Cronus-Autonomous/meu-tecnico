@@ -1,0 +1,40 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createHmac} from 'node:crypto';
+import {verifySignature,normalize,estimateFor,decisionReply,redact} from '../src/core.mjs';
+import {handle} from '../src/worker.mjs';
+test('webhook HMAC validates original bytes and rejects mutations',()=>{
+ const input=Buffer.from('{"object":"whatsapp_business_account"}');const sig='sha256='+createHmac('sha256','secret').update(input).digest('hex');
+ assert.equal(verifySignature(input,sig,'secret'),true);
+ assert.equal(verifySignature(Buffer.concat([input,Buffer.from(' ')]),sig,'secret'),false);
+ assert.equal(verifySignature(input,'sha256=xx','secret'),false);
+});
+test('normalizer ignores wrong number, statuses, malformed sender',()=>{
+ const event={object:'whatsapp_business_account',entry:[{changes:[{field:'messages',value:{metadata:{phone_number_id:'123'},messages:[{id:'m1',from:'5543999999999',type:'text',timestamp:'10',text:{body:'oi'}},{id:'m2',from:'bad',type:'text'}]}}]}]};
+ assert.equal(normalize(event,'999').length,0);assert.equal(normalize(event,'123').length,1);
+});
+test('no invented price or scheduled time',()=>{
+ assert.equal(estimateFor({active:false,qualification:'estimate',min_cents:50,max_cents:80}),null);
+ assert.match(decisionReply({intent:'schedule',service_slug:'tv'},[{slug:'tv',name:'TV',active:true,qualification:'estimate',min_cents:10000,max_cents:15000}]),/nenhum horário está confirmado/);
+ assert.match(decisionReply({intent:'quote',service_slug:'tv'},[{slug:'tv',name:'TV',active:true,qualification:'estimate',min_cents:10000,max_cents:15000}]),/100,00/);
+ assert.equal(redact('CPF 123.456.789-10 x@y.com').includes('123.456'),false);
+});
+function memory(initial='received',handoff=false){
+ const state={status:initial,reply:'Oi'},requests=[],customer={id:'c',human_handoff:handoff};
+ return {state,requests,customer:async()=>customer,inbound:async()=>state,context:async()=>({catalog:[],history:[],requests:[]}),request:async d=>requests.push(d),handoff:async()=>{customer.human_handoff=true},message:async(_id,_c,patch,expected)=>{if(expected&&state.status!==expected)return [];Object.assign(state,patch);return [{...state}];}};
+}
+const msg={id:'id1',from:'5543999999999',type:'text',text:'instalar tv',timestamp:Math.floor(Date.now()/1000)};
+const infer=async()=>({intent:'quote',service_slug:null,reply:'invented quote',description:'instalar tv'});
+test('valid requests persist before replying, repeat does not resend',async()=>{
+ const s=memory();let sends=0;const deliver=async()=>{sends++;return 'wamid.out'};
+ await handle(msg,{},s,infer,deliver);await handle(msg,{},s,infer,deliver);
+ assert.equal(s.requests.length,1);assert.equal(sends,1);assert.equal(s.state.status,'sent');
+});
+test('ambiguous delivery and old messages are never resent',async()=>{
+ const s=memory('sending');let sends=0;await handle(msg,{},s,infer,async()=>{sends++;return 'x'});assert.equal(sends,0);assert.equal(s.state.status,'needs_review');
+ const old=memory();await handle({...msg,timestamp:1},{},old,infer,async()=>{sends++;return 'x'});assert.equal(sends,0);assert.equal(old.state.status,'needs_review');
+});
+test('human takeover pauses the automatic responder',async()=>{
+ const s=memory('received',true);await handle(msg,{},s,()=>{throw Error('unexpected inference')},()=>{throw Error('unexpected delivery')});assert.equal(s.state.status,'ignored');
+});
+test('send timeout is recorded for manual review',async()=>{const s=memory();await handle(msg,{},s,infer,async()=>{throw Error('timeout')});assert.equal(s.state.status,'needs_review');});
