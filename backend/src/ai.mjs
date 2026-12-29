@@ -52,8 +52,16 @@ export async function classify(c,m,context){
  if(!context.catalog.some(s=>s.slug===d.service_slug))d.service_slug=null;
  return d;
 }
+// Sandbox-only allowlist workaround: never change stored identity or other recipients.
+export function resolveMetaRecipient(c,to){
+ const allowed=c.META_TEST_RECIPIENT;
+ if(typeof allowed!=='string'||!/^55\d{2}9\d{8}$/.test(allowed))return to;
+ if(!c.META_TEST_PHONE_NUMBER_ID||c.META_TEST_PHONE_NUMBER_ID!==c.META_PHONE_NUMBER_ID)return to;
+ const withoutNinthDigit=allowed.slice(0,4)+allowed.slice(5);
+ return to===withoutNinthDigit?allowed:to;
+}
 export async function send(c,to,body){
- const response=await json(graph(c,c.META_PHONE_NUMBER_ID+'/messages'),{method:'POST',headers:{Authorization:'Bearer '+c.META_ACCESS_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({messaging_product:'whatsapp',to,type:'text',text:{body,preview_url:false}})});
+ const response=await json(graph(c,c.META_PHONE_NUMBER_ID+'/messages'),{method:'POST',headers:{Authorization:'Bearer '+c.META_ACCESS_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({messaging_product:'whatsapp',to:resolveMetaRecipient(c,to),type:'text',text:{body,preview_url:false}})});
  if(!response.messages?.[0]?.id)throw Error('No WhatsApp message id');
  return response.messages[0].id;
 }

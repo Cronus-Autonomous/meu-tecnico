@@ -45,10 +45,19 @@ test('new secret keys use apikey only, legacy JWTs retain bearer header',()=>{
  const legacy=supabaseHeaders('legacy-test-value');assert.equal(legacy.Authorization,'Bearer legacy-test-value');
 });
 
-import {send,providerDetails} from '../src/ai.mjs';
+import {send,providerDetails,resolveMetaRecipient} from '../src/ai.mjs';
 test('Meta provider failure keeps machine-readable codes and excludes sensitive error text',async(t)=>{
  t.mock.method(globalThis,'fetch',async()=>new Response(JSON.stringify({error:{code:190,error_subcode:463,message:'DO_NOT_LOG',is_transient:false}}),{status:400}));
  await assert.rejects(send({META_GRAPH_VERSION:'v27.0',META_PHONE_NUMBER_ID:'123',META_ACCESS_TOKEN:'test-only'},'5543999999999','test'),e=>{
   const d=providerDetails(e);assert.deepEqual(d,{errorType:'ProviderError',provider:'meta',httpStatus:400,providerCode:190,providerSubcode:463,transient:false});assert(!JSON.stringify(e).includes('DO_NOT_LOG'));return true;
  });
+});
+
+test('sandbox override affects only verified Brazilian recipient and explicit test sender ID',()=>{
+ const config={META_PHONE_NUMBER_ID:'123',META_TEST_PHONE_NUMBER_ID:'123',META_TEST_RECIPIENT:'5543991234567'};
+ assert.equal(resolveMetaRecipient(config,'554391234567'),'5543991234567');
+ assert.equal(resolveMetaRecipient(config,'5543991234567'),'5543991234567');
+ assert.equal(resolveMetaRecipient(config,'554391234568'),'554391234568');
+ assert.equal(resolveMetaRecipient({...config,META_PHONE_NUMBER_ID:'456'},'554391234567'),'554391234567');
+ assert.equal(resolveMetaRecipient({},'554391234567'),'554391234567');
 });
