@@ -26,7 +26,15 @@ export function estimateFor(service){
  return {min:service.min_cents,max:service.max_cents};
 }
 export const money=cents=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(cents/100);
-export function decisionReply(decision,catalog){
+const historyStatus={pending_review:'aguardando avaliação',quoted:'orçamento registrado',approved:'aprovado',scheduled:'agendado',completed:'concluído',cancelled:'cancelado'};
+export function decisionReply(decision,catalog,requests=[]){
+ if(decision.intent==='history'){
+  const request=decision.service_slug?requests.find(r=>r.service_slug===decision.service_slug):requests[0];
+  if(!request)return 'Não encontrei esse serviço entre seus pedidos recentes.';
+  const description=redact(request.description).trim().slice(0,250)||catalog.find(s=>s.slug===request.service_slug)?.name||'Serviço solicitado';
+  const status=historyStatus[request.status]||'status não disponível';
+  return safeReply('Seu pedido mais recente'+(decision.service_slug?' nessa categoria':'')+' foi: '+description+'. Status: '+status+'.'+(request.status==='pending_review'?' Ainda não há horário confirmado.':''));
+ }
  if(decision.intent==='handoff') return 'Vou encaminhar seu pedido para nossa equipe. Um atendente dará continuidade assim que estiver disponível.';
  if(decision.intent==='quote'||decision.intent==='schedule'){
   const service=catalog.find(s=>s.slug===decision.service_slug);

@@ -34,6 +34,7 @@ create table public.mt_requests (
  id uuid primary key default gen_random_uuid(), customer_id uuid not null references public.mt_customers(id) on delete cascade,
  property_id uuid, source_message_id text not null unique references public.mt_messages(meta_id),
  service_slug text references public.mt_service_catalog(slug), description text not null,
+ request_kind text not null default 'service' check(request_kind in ('service','support')),
  status text not null default 'pending_review' check(status in ('pending_review','quoted','approved','scheduled','completed','cancelled')),
  estimate_min_cents integer, estimate_max_cents integer, requested_schedule text,
  actual_total_cents integer, scheduled_at timestamptz, created_at timestamptz default now(), updated_at timestamptz default now(),

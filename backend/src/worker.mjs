@@ -16,9 +16,9 @@ export async function handle(m,c,store=db(c),infer=classify,deliver=send){
   const service=context.catalog.find(s=>s.slug===d.service_slug);
   const range=estimateFor(service);
   if(['quote','schedule','handoff'].includes(d.intent)){
-   await store.request({customer_id:customer.id,source_message_id:m.id,service_slug:service?.slug||null,description:redact(d.description)||'Solicitação de atendimento',estimate_min_cents:range?.min??null,estimate_max_cents:range?.max??null});
+   await store.request({customer_id:customer.id,source_message_id:m.id,request_kind:d.intent==='handoff'?'support':'service',service_slug:service?.slug||null,description:redact(d.description)||'Solicitação de atendimento',estimate_min_cents:range?.min??null,estimate_max_cents:range?.max??null});
   }
-  const reply=decisionReply(d,context.catalog);
+  const reply=decisionReply(d,context.catalog,context.requests);
   const updated=await store.message(m.id,customer.id,{status:'prepared',reply},'received');if(!updated.length)return;row=updated[0];
   if(d.intent==='handoff')await store.handoff(customer.id);
  }

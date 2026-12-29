@@ -61,3 +61,20 @@ test('sandbox override affects only verified Brazilian recipient and explicit te
  assert.equal(resolveMetaRecipient({...config,META_PHONE_NUMBER_ID:'456'},'554391234567'),'554391234567');
  assert.equal(resolveMetaRecipient({},'554391234567'),'554391234567');
 });
+
+test('history reply is grounded in actual orders, including status and missing history',()=>{
+ const requests=[{service_slug:'shelf',description:'Instalação de prateleira na parede',status:'pending_review'},{service_slug:'tv',description:'Instalação de TV',status:'completed'}];
+ assert.match(decisionReply({intent:'history',service_slug:null},[],requests),/Instalação de prateleira na parede.*aguardando avaliação/);
+ assert.match(decisionReply({intent:'history',service_slug:'tv'},[],requests),/Instalação de TV.*concluído/);
+ assert.match(decisionReply({intent:'history',service_slug:'other'},[],requests),/Não encontrei/);
+ assert.match(decisionReply({intent:'history'},[],[]),/Não encontrei/);
+});
+test('history query sends reply without creating an order or pausing the customer',async()=>{
+ const s=memory();s.context=async()=>({catalog:[],history:[],requests:[{description:'Instalação de prateleira na parede',status:'pending_review'}]});
+ await handle({...msg,text:'Qual foi o último serviço que solicitei?'},{},s,async()=>({intent:'history',service_slug:null,description:'consulta',reply:'invented'}),async(_c,_to,body)=>{assert.match(body,/prateleira/);return 'wamid.out';});
+ assert.equal(s.requests.length,0);assert.equal((await s.customer()).human_handoff,false);assert.equal(s.state.status,'sent');
+});
+test('human handoff remains a support request and pauses the customer',async()=>{
+ const s=memory();await handle(msg,{},s,async()=>({intent:'handoff',service_slug:null,description:'Solicitação humana',reply:''}),async()=>'wamid.out');
+ assert.equal(s.requests[0].request_kind,'support');assert.equal((await s.customer()).human_handoff,true);
+});
