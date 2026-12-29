@@ -44,3 +44,11 @@ test('new secret keys use apikey only, legacy JWTs retain bearer header',()=>{
  const modern=supabaseHeaders('sb_secret_example');assert.equal(modern.apikey,'sb_secret_example');assert.equal(modern.Authorization,undefined);
  const legacy=supabaseHeaders('legacy-test-value');assert.equal(legacy.Authorization,'Bearer legacy-test-value');
 });
+
+import {send,providerDetails} from '../src/ai.mjs';
+test('Meta provider failure keeps machine-readable codes and excludes sensitive error text',async(t)=>{
+ t.mock.method(globalThis,'fetch',async()=>new Response(JSON.stringify({error:{code:190,error_subcode:463,message:'DO_NOT_LOG',is_transient:false}}),{status:400}));
+ await assert.rejects(send({META_GRAPH_VERSION:'v27.0',META_PHONE_NUMBER_ID:'123',META_ACCESS_TOKEN:'test-only'},'5543999999999','test'),e=>{
+  const d=providerDetails(e);assert.deepEqual(d,{errorType:'ProviderError',provider:'meta',httpStatus:400,providerCode:190,providerSubcode:463,transient:false});assert(!JSON.stringify(e).includes('DO_NOT_LOG'));return true;
+ });
+});

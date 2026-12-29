@@ -1,6 +1,29 @@
 import {redact} from './core.mjs';
 const graph=(c,path)=>'https://graph.facebook.com/'+c.META_GRAPH_VERSION+'/'+path;
-async function json(url,init){const r=await fetch(url,{...init,signal:AbortSignal.timeout(22000)});if(!r.ok)throw Error('Provider failed: '+r.status);return r.json();}
+const knownCodes=new Set(['model_not_found','invalid_api_key','insufficient_quota','rate_limit_exceeded','invalid_request_error','unsupported_value','server_error']);
+export function providerDetails(e){
+ const safe={errorType: e?.name==='TimeoutError'?'TimeoutError':e?.name==='AbortError'?'AbortError':e?.name==='ProviderError'?'ProviderError':'Error'};
+ if(['meta','openai'].includes(e?.provider))safe.provider=e.provider;
+ if(Number.isInteger(e?.status))safe.httpStatus=e.status;
+ if(Number.isInteger(e?.code)||knownCodes.has(e?.code))safe.providerCode=e.code;
+ if(Number.isInteger(e?.subcode))safe.providerSubcode=e.subcode;
+ if(typeof e?.transient==='boolean')safe.transient=e.transient;
+ return safe;
+}
+async function json(url,init){
+ const r=await fetch(url,{...init,signal:AbortSignal.timeout(22000)});
+ if(!r.ok){
+  const e=new Error('Provider failed: '+r.status);e.name='ProviderError';e.status=r.status;
+  e.provider=new URL(url).hostname==='graph.facebook.com'?'meta':'openai';
+  // Only machine-readable codes; never keep or log provider error text or payload.
+  const body=await r.json().catch(()=>null),detail=body?.error;
+  if(Number.isInteger(detail?.code)||knownCodes.has(detail?.code))e.code=detail.code;
+  if(Number.isInteger(detail?.error_subcode))e.subcode=detail.error_subcode;
+  if(typeof detail?.is_transient==='boolean')e.transient=detail.is_transient;
+  throw e;
+ }
+ return r.json();
+}
 async function media(c,id,limit){
  if(!/^\d+$/.test(String(id)))return null;
  const info=await json(graph(c,id),{headers:{Authorization:'Bearer '+c.META_ACCESS_TOKEN}});

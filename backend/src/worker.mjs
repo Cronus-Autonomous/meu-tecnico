@@ -1,6 +1,6 @@
 import {config} from './config.mjs';
 import {db} from './db.mjs';
-import {classify,send} from './ai.mjs';
+import {classify,send,providerDetails} from './ai.mjs';
 import {decisionReply,estimateFor,redact} from './core.mjs';
 export async function handle(m,c,store=db(c),infer=classify,deliver=send){
  const customer=await store.customer(m.from);
@@ -24,9 +24,11 @@ export async function handle(m,c,store=db(c),infer=classify,deliver=send){
  }
  if(row.status!=='prepared')return;
  const claimed=await store.message(m.id,customer.id,{status:'sending'},'prepared');if(!claimed.length)return;
- try { const replyId=await deliver(c,m.from,row.reply);await store.message(m.id,customer.id,{status:'sent',reply_meta_id:replyId},'sending'); }
+ let stage='send_to_meta',replyId;
+ try { replyId=await deliver(c,m.from,row.reply);stage='persist_send_confirmation';const saved=await store.message(m.id,customer.id,{status:'sent',reply_meta_id:replyId},'sending');if(!saved.length)throw Error('Send confirmation was not saved'); }
  catch(e){ // Ambiguous provider result: never blindly repeat a message.
-  await store.message(m.id,customer.id,{status:'needs_review'},'sending');await store.handoff(customer.id);console.error('delivery requires review',e?.name||'Error');
+  console.error('delivery requires review',JSON.stringify({stage,...providerDetails(e),providerAccepted:!!replyId}));
+  await store.message(m.id,customer.id,{status:'needs_review',...(replyId?{reply_meta_id:replyId}:{})},'sending');await store.handoff(customer.id);
  }
 }
 export async function handler(event){const c=await config();for(const r of event.Records||[])await handle(JSON.parse(r.body),c);}
