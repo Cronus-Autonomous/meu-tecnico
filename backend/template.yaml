@@ -5,6 +5,10 @@ Parameters:
   SecretArn:
     Type: String
     Description: ARN of an existing dedicated Secrets Manager secret
+  ExpectedSupabaseUrl:
+    Type: String
+    Default: https://msfzwqfthjsbasqacwtu.supabase.co
+    Description: Dedicated Supabase project endpoint
 Resources:
   DeadLetter:
     Type: AWS::SQS::Queue
@@ -35,6 +39,7 @@ Resources:
       Environment:
         Variables:
           SECRET_ARN: !Ref SecretArn
+          EXPECTED_SUPABASE_URL: !Ref ExpectedSupabaseUrl
           QUEUE_URL: !Ref Incoming
       Policies:
         - SQSSendMessagePolicy:
@@ -73,6 +78,7 @@ Resources:
       Environment:
         Variables:
           SECRET_ARN: !Ref SecretArn
+          EXPECTED_SUPABASE_URL: !Ref ExpectedSupabaseUrl
       Policies:
         - Statement:
             - Effect: Allow

@@ -38,3 +38,9 @@ test('human takeover pauses the automatic responder',async()=>{
  const s=memory('received',true);await handle(msg,{},s,()=>{throw Error('unexpected inference')},()=>{throw Error('unexpected delivery')});assert.equal(s.state.status,'ignored');
 });
 test('send timeout is recorded for manual review',async()=>{const s=memory();await handle(msg,{},s,infer,async()=>{throw Error('timeout')});assert.equal(s.state.status,'needs_review');});
+
+import {supabaseHeaders} from '../src/db.mjs';
+test('new secret keys use apikey only, legacy JWTs retain bearer header',()=>{
+ const modern=supabaseHeaders('sb_secret_example');assert.equal(modern.apikey,'sb_secret_example');assert.equal(modern.Authorization,undefined);
+ const legacy=supabaseHeaders('legacy-test-value');assert.equal(legacy.Authorization,'Bearer legacy-test-value');
+});

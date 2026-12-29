@@ -1,6 +1,12 @@
+export function supabaseHeaders(key){
+ const headers={apikey:key,'Content-Type':'application/json'};
+ // New secret API keys authenticate via apikey; only JWT-based legacy keys use Bearer.
+ if(!key.startsWith('sb_secret_'))headers.Authorization='Bearer '+key;
+ return headers;
+}
 export function db(c){
  const root=c.SUPABASE_URL+'/rest/v1/';
- const hdr={apikey:c.SUPABASE_SERVICE_ROLE_KEY,Authorization:'Bearer '+c.SUPABASE_SERVICE_ROLE_KEY,'Content-Type':'application/json'};
+ const hdr=supabaseHeaders(c.SUPABASE_SERVICE_ROLE_KEY);
  async function call(path,method='GET',body,prefer){
   const r=await fetch(root+path,{method,headers:{...hdr,...(prefer?{Prefer:prefer}:{})},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(12000)});
   if(!r.ok)throw Error('Database operation failed: '+r.status);
