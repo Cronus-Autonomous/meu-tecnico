@@ -1,8 +1,8 @@
 import {config} from './config.mjs';
 import {db} from './db.mjs';
-import {classify,send,providerDetails} from './ai.mjs';
+import {classify,send,providerDetails,showTyping} from './ai.mjs';
 import {decisionReply,estimateFor,redact} from './core.mjs';
-export async function handle(m,c,store=db(c),infer=classify,deliver=send){
+export async function handle(m,c,store=db(c),infer=classify,deliver=send,typing=showTyping){
  const customer=await store.customer(m.from);
  let row=await store.inbound(customer.id,m);
  if(['sent','needs_review','ignored'].includes(row.status))return;
@@ -11,6 +11,7 @@ export async function handle(m,c,store=db(c),infer=classify,deliver=send){
  // Do not send unsolicited non-template replies outside the Meta service window.
  if(!m.timestamp||Date.now()/1000-m.timestamp>23.5*3600){await store.message(m.id,customer.id,{status:'needs_review'});await store.handoff(customer.id);return;}
  if(row.status==='received'){
+  await typing(c,m.id);
   const context=await store.context(customer.id);
   const d=await infer(c,m,context);
   const service=context.catalog.find(s=>s.slug===d.service_slug);

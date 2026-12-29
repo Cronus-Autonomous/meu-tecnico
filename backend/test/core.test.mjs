@@ -78,3 +78,51 @@ test('human handoff remains a support request and pauses the customer',async()=>
  const s=memory();await handle(msg,{},s,async()=>({intent:'handoff',service_slug:null,description:'Solicitação humana',reply:''}),async()=>'wamid.out');
  assert.equal(s.requests[0].request_kind,'support');assert.equal((await s.customer()).human_handoff,true);
 });
+
+import {classify,showTyping} from '../src/ai.mjs';
+const mediaConfig={META_PHONE_NUMBER_ID:'123',META_GRAPH_VERSION:'v25.0',META_ACCESS_TOKEN:'test-meta',OPENAI_API_KEY:'test-ai',OPENAI_MODEL:'gpt-4.1-mini'};
+const emptyContext={catalog:[],history:[],requests:[]};
+const modelResult=(reply='O que precisa reparar?')=>new Response(JSON.stringify({output:[{content:[{type:'output_text',text:JSON.stringify({intent:'reply',service_slug:null,reply,description:''})}]}]}));
+test('image metadata permits Meta lookaside host and passes binary image to vision',async(t)=>{
+ const calls=[];
+ t.mock.method(globalThis,'fetch',async(url,init)=>{
+  calls.push(String(url));
+  if(calls.length===1){assert.match(String(url),/phone_number_id=123/);return new Response(JSON.stringify({url:'https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=42',file_size:'3',mime_type:'image/jpeg'}));}
+  if(calls.length===2){assert.equal(init.headers.Authorization,'Bearer test-meta');assert.equal(init.redirect,'error');return new Response(Uint8Array.from([1,2,3]));}
+  const body=JSON.parse(init.body);assert.equal(body.input[0].content[1].image_url,'data:image/jpeg;base64,AQID');return modelResult();
+ });
+ const d=await classify(mediaConfig,{type:'image',media_id:'42'},emptyContext);
+ assert.equal(d.intent,'reply');assert.equal(calls.length,3);
+});
+test('media URL on unapproved host is blocked without pausing the customer',async(t)=>{
+ let calls=0;
+ t.mock.method(globalThis,'fetch',async()=>{calls++;return new Response(JSON.stringify({url:'https://lookaside.fbsbx.com.evil.test/file',file_size:3,mime_type:'image/jpeg'}));});
+ const s=memory();await handle({...msg,type:'image',media_id:'42'},mediaConfig,s,classify,async(_c,_to,body)=>{assert.match(body,/reenviá-la/);return 'wamid.out';},async()=>{});
+ assert.equal(calls,1);assert.equal(s.requests.length,0);assert.equal((await s.customer()).human_handoff,false);assert.equal(s.state.status,'sent');
+});
+test('WhatsApp audio is sent to transcription as OGG and transcript is classified',async(t)=>{
+ let calls=0;
+ t.mock.method(globalThis,'fetch',async(url,init)=>{
+  calls++;
+  if(calls===1)return new Response(JSON.stringify({url:'https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=42',file_size:3,mime_type:'audio/ogg; codecs=opus'}));
+  if(calls===2)return new Response(Uint8Array.from([1,2,3]));
+  if(calls===3){assert.match(String(url),/audio\/transcriptions$/);assert.equal(init.body.get('file').name,'audio.ogg');assert.equal(init.body.get('model'),'gpt-transcribe');return new Response(JSON.stringify({text:'Instalar suporte de TV'}));}
+  assert.match(JSON.parse(init.body).input[0].content[1].text,/Instalar suporte de TV/);return modelResult();
+ });
+ assert.equal((await classify(mediaConfig,{type:'audio',media_id:'42'},emptyContext)).intent,'reply');assert.equal(calls,4);
+});
+test('image model failure returns a recoverable media reply',async(t)=>{
+ let calls=0;t.mock.method(globalThis,'fetch',async()=>{calls++;if(calls===1)return new Response(JSON.stringify({url:'https://lookaside.fbsbx.com/media',file_size:3,mime_type:'image/png'}));if(calls===2)return new Response(Uint8Array.from([1,2,3]));return new Response(JSON.stringify({error:{code:'invalid_request_error'}}),{status:400});});
+ const d=await classify(mediaConfig,{type:'image',media_id:'42'},emptyContext);assert.equal(d.intent,'reply');assert.match(d.reply,/foto/);
+});
+test('typing uses native read receipt and failure does not stop processing',async(t)=>{
+ let calls=0;t.mock.method(globalThis,'fetch',async(url,init)=>{calls++;assert.match(String(url),/123\/messages$/);assert.deepEqual(JSON.parse(init.body),{messaging_product:'whatsapp',status:'read',message_id:msg.id,typing_indicator:{type:'text'}});return new Response(JSON.stringify({error:{code:190}}),{status:400});});
+ const s=memory();await handle(msg,mediaConfig,s,infer,async()=>'wamid.out',showTyping);
+ assert.equal(calls,1);assert.equal(s.state.status,'sent');assert.equal((await s.customer()).human_handoff,false);
+});
+test('typing is not triggered for paused or duplicate messages',async()=>{
+ let calls=0;const typing=async()=>{calls++;};
+ await handle(msg,{},memory('received',true),infer,async()=>'x',typing);
+ await handle(msg,{},memory('sent'),infer,async()=>'x',typing);
+ assert.equal(calls,0);
+});
