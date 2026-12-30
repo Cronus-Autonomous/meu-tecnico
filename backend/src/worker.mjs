@@ -14,13 +14,18 @@ export async function handle(m,c,store=db(c),infer=classify,deliver=send,typing=
   await typing(c,m.id);
   const context=await store.context(customer.id);
   const d=await infer(c,m,context);
+  if(d.intent==='followup'){
+   const target=context.requests.find(r=>r.id===d.request_id&&r.status==='pending_review'&&(!d.service_slug||r.service_slug===d.service_slug));
+   const detail=redact(m.text||d.mediaContext||d.description).replace(/\s+/g,' ').trim().slice(0,500);
+   d.followupSaved=!!(target&&detail&&await store.supplement(customer.id,target,detail));
+  }
   const service=context.catalog.find(s=>s.slug===d.service_slug);
   const range=estimateFor(service);
   if(['quote','schedule','handoff'].includes(d.intent)){
    await store.request({customer_id:customer.id,source_message_id:m.id,request_kind:d.intent==='handoff'?'support':'service',service_slug:service?.slug||null,description:redact(d.description)||'Solicitação de atendimento',estimate_min_cents:range?.min??null,estimate_max_cents:range?.max??null});
   }
   const reply=decisionReply(d,context.catalog,context.requests);
-  const updated=await store.message(m.id,customer.id,{status:'prepared',reply},'received');if(!updated.length)return;row=updated[0];
+  const updated=await store.message(m.id,customer.id,{status:'prepared',reply,...(d.mediaContext?{body:d.mediaContext}: {})},'received');if(!updated.length)return;row=updated[0];
   if(d.intent==='handoff')await store.handoff(customer.id);
  }
  if(row.status!=='prepared')return;

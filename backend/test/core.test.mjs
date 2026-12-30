@@ -126,3 +126,35 @@ test('typing is not triggered for paused or duplicate messages',async()=>{
  await handle(msg,{},memory('sent'),infer,async()=>'x',typing);
  assert.equal(calls,0);
 });
+
+test('new quotes are service-specific while unconfigured prices stay unquoted',()=>{
+ const d={intent:'quote',service_slug:'instalacao-de-suporte-tv',reply:'Qual o tamanho da TV?'};
+ const catalog=[{slug:d.service_slug,name:'Instalação de TV',active:false,qualification:'manual'}];
+ const answer=decisionReply(d,catalog);assert.match(answer,/Instalação de TV/);assert.match(answer,/Qual o tamanho/);assert.doesNotMatch(answer,/R\$/);
+ assert.doesNotMatch(decisionReply({...d,reply:'R$ 100,00, tudo bem?'},catalog),/R\$/);
+});
+test('followup saves details to an owned pending request, never creates duplicate',async()=>{
+ const s=memory();const existing={id:'req-1',service_slug:'instalacao-de-suporte-tv',description:'Instalação de TV',status:'pending_review'};
+ s.context=async()=>({catalog:[],history:[],requests:[existing]});let saved=0;
+ s.supplement=async(c,r,detail)=>{assert.equal(c,'c');assert.equal(r.id,'req-1');assert.match(detail,/55 polegadas/);saved++;return true;};
+ const m={...msg,text:'A televisão tem 55 polegadas. Isso altera o orçamento?'};
+ await handle(m,{},s,async()=>({intent:'followup',request_id:'req-1',service_slug:existing.service_slug,reply:'O tamanho e peso da TV podem influenciar. Qual o tipo de parede?',description:'TV de 55 polegadas'}),async(_c,_to,body)=>{assert.match(body,/tamanho e peso/);return 'wamid.out';});
+ await handle(m,{},s,infer,async()=>'duplicate');
+ assert.equal(saved,1);assert.equal(s.requests.length,0);
+});
+test('followup rejects unknown request ID and does not create a request',async()=>{
+ const s=memory();s.supplement=async()=>{throw Error('unexpected update');};
+ await handle(msg,{},s,async()=>({intent:'followup',request_id:'other-customer',service_slug:null,reply:'Já registrei',description:'x'}),async(_c,_to,body)=>{assert.match(body,/pedido correto/);return 'wamid.out';});
+ assert.equal(s.requests.length,0);
+});
+test('media understanding is retained as redacted text in message history',async()=>{
+ const s=memory();
+ await handle({...msg,type:'audio',text:''},{},s,async()=>({intent:'reply',service_slug:null,reply:'Qual o tipo de parede?',description:'TV',mediaContext:'Instalar suporte de TV'}),async()=>'wamid.out');
+ assert.equal(s.state.body,'Instalar suporte de TV');
+});
+test('photo without caption does not create a quote even if model infers one',async(t)=>{
+ let n=0;t.mock.method(globalThis,'fetch',async()=>{n++;if(n===1)return new Response(JSON.stringify({url:'https://lookaside.fbsbx.com/media',file_size:3,mime_type:'image/jpeg'}));if(n===2)return new Response(Uint8Array.from([1,2,3]));return new Response(JSON.stringify({output:[{content:[{type:'output_text',text:JSON.stringify({intent:'quote',service_slug:'encanador',request_id:null,description:'Cano enferrujado com vazamento',reply:'Parece haver vazamento no cano. Está vazando constantemente?'})}]}]}));});
+ const s=memory();s.context=async()=>({catalog:[{slug:'encanador'}],history:[],requests:[]});
+ await handle({...msg,type:'image',text:'',media_id:'42'},mediaConfig,s,classify,async(_c,_to,body)=>{assert.match(body,/vazamento/);return 'wamid.out';},async()=>{});
+ assert.equal(s.requests.length,0);assert.match(s.state.body,/enferrujado/);
+});

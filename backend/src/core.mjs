@@ -27,7 +27,18 @@ export function estimateFor(service){
 }
 export const money=cents=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(cents/100);
 const historyStatus={pending_review:'aguardando avaliação',quoted:'orçamento registrado',approved:'aprovado',scheduled:'agendado',completed:'concluído',cancelled:'cancelado'};
+// Prices and booking promises are composed only from server-side facts.
+function consultativeReply(text){
+ const t=redact(text).trim().slice(0,350);
+ if(/(?:R\$|\b(?:reais|real|BRL)\b|\b\d+[,.]\d{2}\b|(?:agendamento|visita|horário|reserva|serviço)\s+(?:confirmad[oa]|garantid[oa])|\b(?:já agendei|já confirmei)\b)/i.test(t))return '';
+ return t;
+}
+const questions={'instalacao-de-suporte-tv':'Qual é o tamanho da TV e o tipo de parede onde será instalada?','encanador':'O vazamento acontece o tempo todo ou apenas quando utiliza a água?'};
 export function decisionReply(decision,catalog,requests=[]){
+ if(decision.intent==='followup'){
+  if(!decision.followupSaved)return 'Para associar essa informação ao pedido correto, pode me confirmar a qual serviço se refere?';
+  return consultativeReply(decision.reply)||'Esse detalhe pode influenciar o orçamento. A equipe avaliará o escopo antes de confirmar o valor.';
+ }
  if(decision.intent==='history'){
   const request=decision.service_slug?requests.find(r=>r.service_slug===decision.service_slug):requests[0];
   if(!request)return 'Não encontrei esse serviço entre seus pedidos recentes.';
@@ -40,8 +51,11 @@ export function decisionReply(decision,catalog,requests=[]){
   const service=catalog.find(s=>s.slug===decision.service_slug);
   const range=estimateFor(service);
   if(range && decision.intent==='quote')return 'Registrei seu pedido de '+service.name+'. Estimativa inicial de mão de obra: '+money(range.min)+' a '+money(range.max)+'. '+(service.conditions||'')+' O valor e a disponibilidade serão confirmados pela equipe.';
-  return 'Registrei seu pedido para avaliação. A equipe verificará escopo, orçamento e disponibilidade; nenhum horário está confirmado ainda.';
+  if(decision.intent==='schedule')return 'Registrei seu pedido para avaliação. A equipe verificará escopo, orçamento e disponibilidade; nenhum horário está confirmado ainda.';
+  const specific=consultativeReply(decision.reply);
+  const question=specific.endsWith('?')?specific:questions[service?.slug]||'Pode me contar mais detalhes sobre o que precisa?';
+  return 'Registrei seu pedido'+(service?' de '+service.name:'')+' para avaliação. O valor depende do escopo. '+question;
  }
- return safeReply(decision.reply)||'Como podemos ajudar? Conte qual reparo ou instalação você precisa.';
+ return consultativeReply(decision.reply)||'Como podemos ajudar? Conte qual reparo ou instalação você precisa.';
 }
 export function redact(text){return String(text||'').replace(/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g,'[CPF omitido]').replace(/\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b/gi,'[e-mail omitido]').replace(/\b\+?\d[\d() -]{8,}\d\b/g,'[telefone omitido]').slice(0,4000);}
