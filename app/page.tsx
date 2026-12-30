@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { services, guides, base, faqs } from "../lib/content";
 import ServiceIcon from "../components/service-icon";
+import HeroCarousel from "../components/hero-carousel";
 import { Whats } from "../components/shell";
 import {
   Quote,
@@ -98,26 +99,7 @@ export default function Home() {
               *Consulte a disponibilidade para seu endereço.
             </small>
           </div>
-          <div className="hero-visual">
-            <img
-              className="hero-img"
-              src="/hero.webp"
-              alt="Imagem ilustrativa de técnico com uniforme azul e bolsa de ferramentas em uma residência"
-              width="1250"
-              height="938"
-              fetchPriority="high"
-            />
-            <div className="image-tag">Imagem ilustrativa</div>
-            <div className="hero-float">
-              <div className="iconbox">
-                <ShieldCheck size={26} />
-              </div>
-              <div>
-                <strong>Transparência em cada etapa</strong>
-                <small>Orçamento, execução e pós-venda</small>
-              </div>
-            </div>
-          </div>
+          <HeroCarousel />
         </div>
       </section>
       <div className="trust-strip">

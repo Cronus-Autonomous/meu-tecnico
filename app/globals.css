@@ -4,3 +4,18 @@
 @media(max-width:380px){.service-grid,.guide-grid,.quote-items{grid-template-columns:1fr}.navcta{font-size:.76rem}.trustgrid{grid-template-columns:1fr}.footergrid{grid-template-columns:1fr}}
 @media(min-width:1001px){.hero h1{font-size:clamp(3rem,4.5vw,3.8rem);letter-spacing:-.045em}.hero-img{aspect-ratio:1.14}.hero{padding:55px 0 61px}}
 .cookie-panel{position:fixed;bottom:16px;left:16px;width:min(650px,calc(100% - 92px));background:#fff;border:1px solid var(--line);border-radius:14px;z-index:99;box-shadow:0 8px 32px #12365d33;padding:18px 20px;display:flex;flex-direction:column;gap:12px}.cookie-panel p{font-size:.93rem;margin-top:5px}.cookie-panel a{color:var(--blue);text-decoration:underline;font-size:.9rem}.cookie-buttons{display:flex;gap:8px;flex-wrap:wrap}.cookie-buttons button{flex:1;font-size:.88rem}.cookie-settings{background:transparent;border:0;color:#c3d5e4;text-align:left;padding:0;font-size:.91rem}.cookie-settings:hover{text-decoration:underline}@media(max-width:600px){.cookie-panel{left:12px;bottom:12px;width:calc(100% - 24px)}}
+
+/* Hero: independent background layers and a stationary transparent technician. */
+.hero-carousel-stage{position:relative;isolation:isolate;overflow:hidden;background:#dce6eb;}
+.hero-carousel-backgrounds{position:absolute;inset:0;overflow:hidden;}
+.hero-carousel-bg{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;opacity:0;z-index:1;transition:opacity .8s ease .8s;}
+.hero-carousel-bg.is-active{opacity:1;z-index:2;transition:opacity .8s ease;}
+.hero-carousel-technician{position:absolute;z-index:3;bottom:0;right:-5%;height:100%;width:auto;max-width:none;object-fit:contain;pointer-events:none;}
+.hero-carousel-control{position:absolute;z-index:4;top:12px;right:12px;width:32px;height:32px;display:grid;place-items:center;border:1px solid #ffffff70;border-radius:50%;background:#113354a6;color:#fff;padding:0;transition:background .2s;}
+.hero-carousel-control:hover,.hero-carousel-control:focus-visible{background:#113354;}
+.hero-carousel-benefit{z-index:5;width:min(350px,calc(100% - 12px));}
+.hero-carousel-benefit-content{display:flex;align-items:center;gap:14px;min-width:0;animation:heroBenefitEnter .45s ease both;}
+.hero-carousel-benefit-content strong,.hero-carousel-benefit-content small{line-height:1.4;}
+@keyframes heroBenefitEnter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:760px){.hero-carousel-technician{right:-4%}.hero-carousel-benefit{width:min(350px,calc(100% - 16px))}.hero-carousel-benefit-content{gap:10px}.hero-carousel-benefit .iconbox{width:43px;height:43px}}
+@media(prefers-reduced-motion:reduce){.hero-carousel-bg,.hero-carousel-bg.is-active{transition:none}.hero-carousel-benefit-content{animation:none}.hero-carousel-control{transition:none}}
