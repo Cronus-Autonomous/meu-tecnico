@@ -8,7 +8,6 @@ import {
   MessageCircle,
   ClipboardList,
   House,
-  Building2,
   CalendarCheck,
   Check,
   Wrench,
@@ -334,11 +333,16 @@ export default function Home() {
               Falar sobre meu condomínio
             </Whats>
           </div>
-          <div className="condo-art">
-            <Building2 size={100} strokeWidth={1.4} />
-            <House size={58} strokeWidth={1.6} />
-            <div>Residencial • Comercial • Condomínios</div>
-          </div>
+          <figure className="condo-art">
+            <img
+              src="https://res.cloudinary.com/xiupvhfs/image/upload/v1798692709/de3d904dd49e0a690c670bb7d3a259ad.jpg"
+              alt="Imagem ilustrativa dos serviços de manutenção residencial, comercial e de condomínios"
+              loading="lazy"
+              decoding="async"
+              className="condo-photo"
+            />
+            <figcaption>Residencial • Comercial • Condomínios</figcaption>
+          </figure>
         </div>
       </section>
       <section id="guias" className="section pale">
