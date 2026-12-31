@@ -40,3 +40,9 @@
 @media(max-width:639px){.repair-builder{grid-template-columns:1fr;padding:8px;gap:10px;border-radius:20px}.repair-select,.repair-summary{padding:16px;border-radius:16px}.repair-summary{position:static}.repair-items{max-height:440px}.repair-overview{grid-template-columns:minmax(0,1fr) 102px;gap:8px}.repair-ring{width:102px}.repair-ring strong{font-size:1.55rem}.repair-value>strong{font-size:1.92rem}.repair-heading{flex-wrap:wrap}.repair-tiers small{font-size:.64rem}.repair-item{gap:8px;padding:9px}.repair-stepper{gap:5px}}
 @media(max-width:350px){.repair-overview{grid-template-columns:minmax(0,1fr) 82px}.repair-ring{width:82px}.repair-value>strong{font-size:1.55rem}.repair-chips{grid-template-columns:1fr}.repair-tiers small{font-size:.59rem}.repair-item-info strong{font-size:.82rem}}
 @media(prefers-reduced-motion:reduce){.repair-item,.repair-ring circle:last-child,.repair-order-toggle svg{transition:none}}
+
+/* Condominium visual: square photo card, kept visible on mobile. */
+.condo .condo-art{display:block;position:relative;isolation:isolate;overflow:hidden;width:100%;min-width:0;aspect-ratio:1/1;margin:0;padding:0;border:1px solid #ffffff38;border-radius:18px;background:#153e62;box-shadow:0 12px 30px #0d2d4c33}
+.condo .condo-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;max-width:none}
+.condo .condo-art figcaption{position:absolute;z-index:1;bottom:0;left:0;right:0;margin:0;padding:32px 14px 16px;background:linear-gradient(transparent,#0d2d4ce8);color:#fff;text-align:center;font-size:clamp(.8rem,1.25vw,.94rem);font-weight:700;line-height:1.35}
+@media(max-width:760px){.condo .condo-art{max-width:440px;justify-self:center}}
